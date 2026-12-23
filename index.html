@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catatanku: jadwal dan keuangan</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#17302b;--mut:#5d716c;--line:#cfdcd8;--acc:#0f6b5c;--on:#fff;--in:#137a3f;--out:#b3372b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101d1a;--card:#182a26;--ink:#e6f0ed;--mut:#9bb3ad;--line:#2d453f;--acc:#5cc9b3;--on:#08201b;--in:#6fd695;--out:#ff9a8c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:14px}
+h1{margin:6px 0;font-size:24px}h2{font-size:17px;margin:0;text-align:center;flex:1}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px}
+input,select{width:100%;margin:4px 0}
+button{cursor:pointer}
+.utama{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+.lebar{width:100%;margin:4px 0}
+.baris{display:flex;gap:6px;align-items:center;margin:8px 0}
+.tab{flex:1}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.kal b{font-size:12px;color:var(--mut)}
+.hari{padding:4px 0;min-height:52px;min-width:0;font-size:13px;line-height:1.3}
+.hari small{display:block;font-size:10px;overflow:hidden}
+.pilih{outline:2px solid var(--acc)}
+.kini{font-weight:800;text-decoration:underline}
+.plus{color:var(--in)}.minus{color:var(--out)}
+.item{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.item span{flex:1;overflow-wrap:anywhere}
+.selesai{text-decoration:line-through;color:var(--mut)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Catatanku</h1>
+<p id="pesan" role="alert" class="minus"></p>
+
+<section id="masuk" hidden>
+  <input id="email" type="email" placeholder="Email" autocomplete="email">
+  <input id="sandi" type="password" placeholder="Password (minimal 6 karakter)" autocomplete="current-password">
+  <button class="utama lebar" id="bMasuk">Masuk</button>
+  <button class="lebar" id="bDaftar">Daftar akun baru</button>
+  <button class="lebar" id="bGoogle">Masuk dengan Google</button>
+  <button class="lebar" id="bLupa">Lupa password</button>
+</section>
+
+<section id="app" hidden>
+  <div class="baris"><span id="siapa" style="flex:1;overflow-wrap:anywhere"></span><button id="bKeluar">Keluar</button></div>
+  <div class="baris"><button class="tab" id="tj">Jadwal</button><button class="tab" id="tk">Keuangan</button></div>
+  <div class="baris"><button id="prev" aria-label="Bulan sebelumnya">‹</button><h2 id="bulan"></h2><button id="next" aria-label="Bulan berikutnya">›</button></div>
+  <p id="ringkas"></p>
+  <div class="kal" id="kal"></div>
+  <h2 id="tgl" style="margin-top:14px"></h2>
+  <div id="daftar"></div>
+  <div id="fj">
+    <input id="judul" placeholder="Nama kegiatan">
+    <input id="jam" type="time" aria-label="Jam">
+  </div>
+  <div id="fk">
+    <select id="jenis" aria-label="Jenis"><option value="keluar">Pengeluaran</option><option value="masuk">Pemasukan</option></select>
+    <input id="jumlah" type="number" min="1" inputmode="numeric" placeholder="Jumlah (Rp)">
+    <input id="ket" placeholder="Kategori / keterangan">
+  </div>
+  <button class="utama lebar" id="bSimpan">Simpan</button>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// GANTI bagian ini dengan konfigurasi dari Firebase Console milik Anda
+const firebaseConfig = {
+  apiKey: "AIzaSyAU-iADpHyi7RwhT9x5h3DRKgSR46IVyL4",
+  authDomain: "ordino-5cf30.firebaseapp.com",
+  projectId: "ordino-5cf30",
+  storageBucket: "ordino-5cf30.firebasestorage.app",
+  messagingSenderId: "358606364338",
+  appId: "1:358606364338:web:5f27deb2277dcc6db6f3ab"
+};
+
+const $ = id => document.getElementById(id);
+if (firebaseConfig.apiKey === "ISI_API_KEY") {
+  $("pesan").textContent = "Konfigurasi Firebase belum diisi di file index.html.";
+  throw new Error("config kosong");
+}
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+
+const iso = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+const rp = n => "Rp" + n.toLocaleString("id-ID");
+const pendek = n => new Intl.NumberFormat("id-ID",{notation:"compact"}).format(n);
+let data = [], mode = "j", pilih = iso(new Date()), lihat = new Date(new Date().getFullYear(), new Date().getMonth(), 1), ref = null, stop = null;
+
+const gagal = e => $("pesan").textContent = "Gagal: " + e.message;
+const coba = f => () => { $("pesan").textContent = ""; f().catch(gagal); };
+$("bMasuk").onclick = coba(() => auth.signInWithEmailAndPassword($("email").value, $("sandi").value));
+$("bDaftar").onclick = coba(() => auth.createUserWithEmailAndPassword($("email").value, $("sandi").value));
+$("bGoogle").onclick = coba(() => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
+$("bLupa").onclick = coba(async () => { await auth.sendPasswordResetEmail($("email").value); $("pesan").textContent = "Jika email terdaftar, tautan reset sudah dikirim."; });
+$("bKeluar").onclick = coba(() => auth.signOut());
+
+auth.onAuthStateChanged(u => {
+  if (stop) stop();
+  data = []; stop = null;
+  $("masuk").hidden = !!u; $("app").hidden = !u; $("sandi").value = "";
+  if (!u) return;
+  $("siapa").textContent = u.email;
+  ref = db.collection("users").doc(u.uid).collection("catatan");
+  stop = ref.onSnapshot(s => { data = s.docs.map(d => ({id:d.id, ...d.data()})); gambar(); }, gagal);
+  gambar();
+});
+
+function el(tag, teks, kelas) {
+  const e = document.createElement(tag);
+  if (teks) e.textContent = teks;
+  if (kelas) e.className = kelas;
+  return e;
+}
+const saldo = list => list.reduce((t,x) => t + (x.kind === "masuk" ? x.amount : -x.amount), 0);
+
+function gambar() {
+  const y = lihat.getFullYear(), m = lihat.getMonth(), jenis = data.filter(x => x.type === mode);
+  $("tj").className = "tab" + (mode === "j" ? " utama" : "");
+  $("tk").className = "tab" + (mode === "k" ? " utama" : "");
+  $("fj").hidden = mode !== "j"; $("fk").hidden = mode !== "k";
+  $("bulan").textContent = lihat.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+
+  const bln = jenis.filter(x => x.date.startsWith(iso(lihat).slice(0,7)));
+  const total = k => bln.filter(x => x.kind === k).reduce((t,x) => t + x.amount, 0);
+  $("ringkas").textContent = mode === "j"
+    ? bln.length + " kegiatan bulan ini"
+    : "Masuk " + rp(total("masuk")) + ", keluar " + rp(total("keluar")) + ". Saldo total: " + rp(saldo(jenis));
+
+  const kal = $("kal");
+  kal.replaceChildren(...["Min","Sen","Sel","Rab","Kam","Jum","Sab"].map(h => el("b",h)));
+  for (let i = 0; i < lihat.getDay(); i++) kal.append(el("span"));
+  for (let d = 1; d <= new Date(y, m+1, 0).getDate(); d++) {
+    const t = iso(new Date(y,m,d)), isi = jenis.filter(x => x.date === t);
+    const b = el("button", String(d), "hari" + (t === pilih ? " pilih" : "") + (t === iso(new Date()) ? " kini" : ""));
+    if (isi.length) {
+      const s = saldo(isi);
+      b.append(mode === "j" ? el("small", "● " + isi.length) : el("small", (s > 0 ? "+" : "") + pendek(s), s >= 0 ? "plus" : "minus"));
+    }
+    b.onclick = () => { pilih = t; gambar(); };
+    kal.append(b);
+  }
+
+  $("tgl").textContent = new Date(pilih + "T00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"});
+  const list = jenis.filter(x => x.date === pilih).sort((a,b) => (a.time || "").localeCompare(b.time || ""));
+  $("daftar").replaceChildren(...list.map(x => {
+    const row = el("div", "", "item");
+    if (mode === "j") {
+      const c = el("input"); c.type = "checkbox"; c.checked = x.done; c.style.width = "auto";
+      c.onchange = () => ref.doc(x.id).update({done:c.checked}).catch(gagal);
+      row.append(c, el("span", (x.time ? x.time + "  " : "") + x.title, x.done ? "selesai" : ""));
+    } else {
+      row.append(el("span", x.title || "Tanpa kategori"), el("strong", (x.kind === "masuk" ? "+" : "-") + rp(x.amount), x.kind === "masuk" ? "plus" : "minus"));
+    }
+    const h = el("button","Hapus");
+    h.onclick = () => { if (confirm("Hapus catatan ini?")) ref.doc(x.id).delete().catch(gagal); };
+    row.append(h);
+    return row;
+  }));
+  if (!list.length) $("daftar").append(el("p","Belum ada catatan di tanggal ini."));
+}
+
+$("tj").onclick = () => { mode = "j"; gambar(); };
+$("tk").onclick = () => { mode = "k"; gambar(); };
+const geser = n => { lihat = new Date(lihat.getFullYear(), lihat.getMonth()+n, 1); pilih = iso(lihat); gambar(); };
+$("prev").onclick = () => geser(-1);
+$("next").onclick = () => geser(1);
+
+$("bSimpan").onclick = () => {
+  $("pesan").textContent = "";
+  let item;
+  if (mode === "j") {
+    const title = $("judul").value.trim();
+    if (!title) return alert("Isi nama kegiatan.");
+    item = {type:"j", date:pilih, title, time:$("jam").value, done:false};
+  } else {
+    const amount = Number($("jumlah").value);
+    if (!(amount > 0)) return alert("Isi jumlah lebih dari 0.");
+    item = {type:"k", date:pilih, title:$("ket").value.trim(), kind:$("jenis").value, amount};
+  }
+  ref.add(item).catch(gagal);
+  ["judul","jam","jumlah","ket"].forEach(i => $(i).value = "");
+};
+</script>
+</body>
+</html>
