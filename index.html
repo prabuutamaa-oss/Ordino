@@ -74,7 +74,7 @@ const opsi=()=>kategori().map(c=>"<option>"+esc(c)+"</option>").join("");
 const svg=p=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const hapus=id=>`<button class="ik buang" data-a="hapus" data-id="${id}" aria-label="Hapus">${kunci.hapus?'<span class="bintang">★</span>':""}${svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/>')}</button>`;
 const ubah=id=>`<button class="ik" data-a="edit" data-id="${id}" aria-label="Edit">${bintangEdit(id)}${svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/>')}</button>`;
-const bintangEdit=id=>{const t=data.find(x=>x.id===id)?.type,f=t==="k"?"edit":t==="b"?"alokasi":null;return f&&kunci[f]?'<span class="bintang">★</span>':""};
+const bintangEdit=id=>{const t=data.find(x=>x.id===id)?.type,f=t==="k"||t==="u"?"edit":t==="b"?"alokasi":null;return f&&kunci[f]?'<span class="bintang">★</span>':""};
 const waktuEdit=x=>x.editedAt?new Date(x.editedAt).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"";
 const kartu=(j,h)=>`<div class="kartu"><h3>${j}</h3>${h}</div>`;
 const hariKe=s=>new Date(s+"T00:00").getDay();
@@ -88,8 +88,9 @@ const urut=(a,b)=>(b.date+(b.time2||"")).localeCompare(a.date+(a.time2||""))||(b
 const namaHari=d=>{const k=new Date();k.setDate(k.getDate()-1);return d===iso(new Date())?"Hari ini":d===iso(k)?"Kemarin":new Date(d+"T00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})};
 const transaksi=(l,t)=>{let d="";return [...l].sort(urut).map(x=>{const judul=x.date!==d?`<div class="abu" style="margin-top:10px"><b>${namaHari(d=x.date)}</b></div>`:"",c=x.cat||"Lainnya";return judul+`<div class="item"><div class="ikon">${esc(c[0])}</div><span>${esc(c)}<br><small class="abu">${esc((x.time2||"").slice(0,8))} ${esc(x.title)}</small>${x.editedAt?`<br><small class="abu"><i>Diedit ${waktuEdit(x)}</i></small>`:""}</span><b class="${x.kind==="masuk"?"plus":"minus"}">${x.kind==="masuk"?"+":"-"}${rp(x.amount)}</b>${ubah(x.id)}${hapus(x.id)}</div>`}).join("")||`<p class="abu">${t}</p>`};
 const ditabung=()=>jenis("t").reduce((s,x)=>s+x.saved,0);
-const saldoTotal=()=>jml(jenis("k"),"masuk")-jml(jenis("k"),"keluar")-ditabung();
-const dataRingkas=()=>{const l=bulanan("k"),m=jml(l,"masuk"),k=jml(l,"keluar");return [["Saldo total",saldoTotal()],["Pemasukan bulan ini",m],["Pengeluaran bulan ini",k],["Selisih bulan ini",m-k],["Total di tabungan",ditabung()]]};
+const sisaU=k=>jenis("u").filter(x=>x.kind===k).reduce((s,x)=>s+x.amount-x.paid,0);
+const saldoTotal=()=>jml(jenis("k"),"masuk")-jml(jenis("k"),"keluar")-ditabung()+sisaU("utang")-sisaU("piutang");
+const dataRingkas=()=>{const l=bulanan("k"),m=jml(l,"masuk"),k=jml(l,"keluar");return [["Saldo total",saldoTotal()],["Pemasukan bulan ini",m],["Pengeluaran bulan ini",k],["Selisih bulan ini",m-k],["Total di tabungan",ditabung()],["Sisa utang",sisaU("utang")],["Sisa piutang",sisaU("piutang")]]};
 const tombol=(l,a,n)=>l.map(([i,t])=>`<button data-a="${a}" data-id="${i}" class="${n===i?"utama":""}">${t}</button>`).join("");
 
 function kalender(t){
@@ -102,9 +103,9 @@ function kalender(t){
  return h+"</div></div>";
 }
 function ringkasan(){
- const [s,m,k,,t]=dataRingkas().map(x=>x[1]),out=k;
+ const [s,m,k,,t,ut,pi]=dataRingkas().map(x=>x[1]),out=k;
  const bar=kategori().filter(terpakai).map(c=>`<div>${esc(c)} <small class="abu">${rp(terpakai(c))}</small><progress max="${out}" value="${terpakai(c)}"></progress></div>`).join("");
- return `<div class="saldo">Saldo total<strong>${rp(s)}</strong><small>${NB[+per().slice(5,7)-1]} ${per().slice(0,4)}</small><div class="duo"><div>Pemasukan<b class="plus">${rp(m)}</b></div><div>Pengeluaran<b class="minus">${rp(k)}</b></div><div>Selisih bulan ini<b>${rp(m-k)}</b></div><div>Di tabungan<b>${rp(t)}</b></div></div></div>`+(bar&&tab==="b"?kartu("Pengeluaran per kategori",bar):"");
+ return `<div class="saldo">Saldo total<strong>${rp(s)}</strong><small>${NB[+per().slice(5,7)-1]} ${per().slice(0,4)}</small><div class="duo"><div>Pemasukan<b class="plus">${rp(m)}</b></div><div>Pengeluaran<b class="minus">${rp(k)}</b></div><div>Selisih bulan ini<b>${rp(m-k)}</b></div><div>Di tabungan<b>${rp(t)}</b></div><div>Utang<b class="minus">${rp(ut)}</b></div><div>Piutang<b class="plus">${rp(pi)}</b></div></div></div>`+(bar&&tab==="b"?kartu("Pengeluaran per kategori",bar):"");
 }
 function gambar(){
  $("nav").innerHTML=tombol([["b","<i>⌂</i>Beranda"],["j","<i>☑</i>Jadwal"],["k","<i>◉</i>Keuangan"]],"tab",tab);
@@ -125,7 +126,7 @@ function gambar(){
  if(tab==="k"&&sub==="c")h=ringkasan()+kalender("k")+kartu(tglTeks,transaksi(jenis("k").filter(x=>x.date===pilih),"Tidak ada transaksi di tanggal ini."))+kartu("Semua transaksi bulan ini",transaksi(bulanan("k"),"Belum ada transaksi."));
  if(tab==="k"&&sub==="a")h=kategori().filter(anggaran).map(c=>{const a=anggaran(c),p=terpakai(c);const id=jenis("b").find(x=>x.month===per()&&x.cat===c).id;return `<div class="kartu"><div class="baris"><h3 style="flex:1;margin:0">${esc(c)}</h3>${ubah(id)}${hapus(id)}</div>${rp(p)} dari ${rp(a)} <small class="${p>a?"minus":"plus"}">${p>a?"lewat "+rp(p-a):"sisa "+rp(a-p)}</small><progress max="${a}" value="${Math.min(p,a)}"></progress></div>`}).join("")+kartu("Atur alokasi dana",`<select id="bcat">${opsi()}</select><input id="bjml" type="number" inputmode="numeric" placeholder="Alokasi (0 untuk menghapus)"><button class="utama lebar" data-a="addb">Atur alokasi${bintang("alokasi")}</button>`)+kartu("Kategori",jenis("c").map(x=>`<div class="baris"><span>${esc(x.name)}</span>${hapus(x.id)}</div>`).join("")+`<input id="kbaru" placeholder="Kategori baru"><button class="lebar" data-a="addc">Tambah kategori${bintang("kategori")}</button>`);
  if(tab==="k"&&sub==="u"){const l=jenis("u").sort((a,b)=>b.date.localeCompare(a.date)),sisa=k=>l.filter(x=>x.kind===k).reduce((s,x)=>s+x.amount-x.paid,0);
-  h=kartu("Ringkasan",`<div class="minus">Sisa utang saya ${rp(sisa("utang"))}</div><div class="plus">Sisa piutang ${rp(sisa("piutang"))}</div><small class="abu">Tidak mengubah saldo total.</small>`)
+  h=kartu("Ringkasan",`<div class="minus">Sisa utang saya ${rp(sisa("utang"))}</div><div class="plus">Sisa piutang ${rp(sisa("piutang"))}</div><small class="abu">Utang menambah saldo, piutang mengurangi saldo.</small>`)
   +l.map(x=>kartu((x.kind==="utang"?"Utang ke ":"Piutang dari ")+esc(x.name),`${rp(x.paid)} dibayar dari ${rp(x.amount)}<progress max="${x.amount}" value="${x.paid}"></progress><p class="abu">${x.paid>=x.amount?"Lunas":"Sisa "+rp(x.amount-x.paid)}<br>Tanggal ${x.date}${x.due?", jatuh tempo "+esc(x.due):""}<br>${esc(x.title)}</p>${x.paid<x.amount?`<input id="y${x.id}" type="number" inputmode="numeric" placeholder="Jumlah pembayaran">`:""}<div class="baris">${x.paid<x.amount?`<button class="utama" data-a="bayar" data-id="${x.id}">Catat pembayaran</button>`:""}<span></span>${ubah(x.id)}${hapus(x.id)}</div>`)).join("")
   +kartu("Catat utang atau piutang"+bintang("utang"),`<select id="uk"><option value="utang">Utang (saya meminjam)</option><option value="piutang">Piutang (orang meminjam)</option></select><input id="un" placeholder="Nama orang"><input id="ua" type="number" inputmode="numeric" placeholder="Jumlah"><label>Tanggal<input id="ud" type="date" value="${iso(new Date())}"></label><label>Jatuh tempo (opsional)<input id="uj" type="date"></label><input id="uc" placeholder="Keterangan"><button class="utama lebar" data-a="addu">Simpan</button>`)}
  if(tab==="k"&&sub==="t")h=jenis("t").map(x=>kartu(esc(x.name),`${rp(x.saved)} dari ${rp(x.target)} (${Math.floor(x.saved/x.target*100)}%)<progress max="${x.target}" value="${Math.min(x.saved,x.target)}"></progress><p class="abu">${x.saved>=x.target?"Target tercapai":"Kurang "+rp(x.target-x.saved)}${x.deadline?", tenggat "+esc(x.deadline):""}</p><input id="s${x.id}" type="number" inputmode="numeric" placeholder="Setor (minus untuk tarik)"><div class="baris"><button class="utama" data-a="setor" data-id="${x.id}">Simpan setoran${bintang("tabungan")}</button><span></span>${ubah(x.id)}${hapus(x.id)}</div>`)).join("")+kartu("Tujuan tabungan baru",`<input id="tn" placeholder="Tujuan, misalnya Beli laptop"><input id="tt" type="number" inputmode="numeric" placeholder="Target"><label>Tenggat (opsional)<input id="td" type="date"></label><button class="utama lebar" data-a="addt">${tanda("tabungan")}Buat tabungan</button>`);
@@ -141,7 +142,7 @@ function tabel(j){
 }
 let prem=null,admin=false,orang=[],premSemua={},lepas=[];
 const berlaku=p=>!!p&&p.aktif&&(!p.sampai||p.sampai>=iso(new Date()));
-const FITUR={utang:"Utang piutang",hapus:"Menghapus data",tabungan:"Tabungan (buat dan setor)",alokasi:"Alokasi dana",kategori:"Kategori sendiri",berulang:"Kegiatan berulang",edit:"Edit transaksi",ekspor:"Ekspor PDF/Excel*",matauang:"Mata uang selain Rupiah*",notif:"Notifikasi*"};
+const FITUR={utang:"Utang piutang",hapus:"Menghapus data",tabungan:"Tabungan (buat dan setor)",alokasi:"Alokasi dana",kategori:"Kategori sendiri",berulang:"Kegiatan berulang",edit:"Edit transaksi dan utang piutang",ekspor:"Ekspor PDF/Excel*",matauang:"Mata uang selain Rupiah*",notif:"Notifikasi*"};
 let kunci={};
 const boleh=f=>!kunci[f]||admin||berlaku(prem);
 const wajib=f=>{if(boleh(f))return false;alert(FITUR[f].replace("*","")+" khusus akun Premium.");tampilPaket();return true};
@@ -193,7 +194,7 @@ const aksi={
  batal:()=>$("dlg").close(),
  akun:()=>{const u=auth.currentUser,cara=u.providerData.map(p=>p.providerId==="google.com"?"Google":"Email dan password").join(", ");
   $("dlgisi").innerHTML=`<h3>Akun yang sedang dipakai</h3>${u.displayName?`<b>${esc(u.displayName)}</b><br>`:""}<span style="overflow-wrap:anywhere">${esc(u.email)}</span><p class="abu">Masuk dengan ${cara}</p><p>Status: <b>${admin?"Premium ★ (Admin)":berlaku(prem)?"Premium ★"+(prem.sampai?" sampai "+prem.sampai:""):"Gratis"}</b><br><small class="abu" style="overflow-wrap:anywhere">ID akun: ${u.uid}</small></p>${admin?'<button class="utama lebar" data-a="kelola">Kelola premium</button>':'<button class="utama lebar" data-a="paket">Paket langganan</button>'}<div class="baris"><button data-a="batal">Tutup</button><button data-a="keluar" class="minus">Keluar dari akun</button></div>`;$("dlg").showModal()},
- edit:i=>{const x=data.find(d=>d.id===i);if(x.type!=="t"&&wajib(x.type==="b"?"alokasi":x.type==="u"?"utang":"edit"))return;const inp=(id,label,v,t="text")=>`<label>${label}<input id="${id}" type="${t}" value="${esc(v)}"></label>`;let f;
+ edit:i=>{const x=data.find(d=>d.id===i);if(x.type!=="t"&&wajib(x.type==="b"?"alokasi":"edit"))return;const inp=(id,label,v,t="text")=>`<label>${label}<input id="${id}" type="${t}" value="${esc(v)}"></label>`;let f;
   if(x.type==="k")f=`<h3>Edit transaksi</h3><p class="abu">Tanggal tetap ${x.date} ${esc(x.time2||"")}</p><select id="e_kind"><option value="keluar">Pengeluaran</option><option value="masuk" ${x.kind==="masuk"?"selected":""}>Pemasukan</option></select><select id="e_cat">${[...new Set([x.cat||"Lainnya",...kategori()])].map(c=>"<option>"+esc(c)+"</option>").join("")}</select>`+inp("e_amt","Jumlah",x.amount,"number")+inp("e_ket","Keterangan",x.title);
   else if(x.type==="b")f=`<h3>Edit alokasi ${esc(x.cat)}</h3>`+inp("e_amt","Alokasi",x.amount,"number");
   else if(x.type==="u")f=`<h3>Edit ${x.kind}</h3>`+inp("e_nama","Nama",x.name)+inp("e_amt","Jumlah",x.amount,"number")+inp("e_tgl","Jatuh tempo",x.due||"","date")+inp("e_ket","Keterangan",x.title);
