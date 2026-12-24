@@ -137,7 +137,7 @@ function tabel(j){
 let prem=null,admin=false,orang=[],premSemua={},lepas=[];
 const berlaku=p=>!!p&&p.aktif&&(!p.sampai||p.sampai>=iso(new Date()));
 const FITUR={hapus:"Menghapus data",tabungan:"Tabungan (buat dan setor)",alokasi:"Alokasi dana",kategori:"Kategori sendiri",berulang:"Kegiatan berulang",edit:"Edit transaksi",ekspor:"Ekspor PDF/Excel*",matauang:"Mata uang selain Rupiah*",notif:"Notifikasi*"};
-let kunci={};cfg={paket:[],wa:[]};
+let kunci={};
 const boleh=f=>!kunci[f]||admin||berlaku(prem);
 const wajib=f=>{if(boleh(f))return false;alert(FITUR[f].replace("*","")+" khusus akun Premium.");tampilPaket();return true};
 const bintang=f=>kunci[f]?' <span class="bintang">★</span>':"";
