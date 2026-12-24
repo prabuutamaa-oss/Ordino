@@ -13,7 +13,7 @@ input,select{width:100%;margin:4px 0}button{cursor:pointer}
 .utama{background:#5b7fe8;border-color:#5b7fe8;color:#fff;font-weight:600}.lebar{width:100%;margin:4px 0}
 .kartu{background:#fff;border:1px solid #e3e8f4;border-radius:16px;padding:14px;margin:12px 0}
 .baris{display:flex;gap:6px;align-items:center;margin:6px 0}.baris>span{flex:1;overflow-wrap:anywhere}
-#nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#fff;border-top:1px solid #e3e8f4;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}#sub{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}#sub button{font-size:13px;padding:7px 2px}
+#nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#fff;border-top:1px solid #e3e8f4;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}#sub{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:10px}#sub button{font-size:11px;padding:8px 1px}
 .kal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
 .kal button{padding:4px 0;min-height:50px;font-size:13px}.kal small{display:block;font-size:10px;overflow:hidden}
 .kal .pilih{border:2px solid #5b7fe8;background:#e9eefc}
@@ -108,8 +108,8 @@ function ringkasan(){
 }
 function gambar(){
  $("nav").innerHTML=tombol([["b","<i>⌂</i>Beranda"],["j","<i>☑</i>Jadwal"],["k","<i>◉</i>Keuangan"]],"tab",tab);
- $("sub").hidden=tab!=="k";$("sub").innerHTML=tombol([["x","Transaksi"],["c","Kalender"],["a","Alokasi"],["t","Tabungan"]],"sub",sub);
- $("periode").hidden=tab==="b"||(tab==="k"&&sub==="t");
+ $("sub").hidden=tab!=="k";$("sub").innerHTML=tombol([["x","Transaksi"],["c","Kalender"],["a","Alokasi"],["t","Tabungan"],["u","Utang"]],"sub",sub);
+ $("periode").hidden=tab==="b"||(tab==="k"&&(sub==="t"||sub==="u"));
  const [y,m]=per().split("-").map(Number),now=new Date().getFullYear();
  $("bln").innerHTML=NB.map((n,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${n}</option>`).join("");
  let th="";for(let a=Math.max(now+5,y);a>=Math.min(now-30,y);a--)th+=`<option ${a===y?"selected":""}>${a}</option>`;$("thn").innerHTML=th;
@@ -124,6 +124,10 @@ function gambar(){
  if(tab==="k"&&sub==="x")h=ringkasan()+kartu("Tambah transaksi",`<input id="tgl" type="date" value="${iso(new Date())}" aria-label="Tanggal"><small class="abu">Jam dicatat otomatis dari HP.</small><select id="kind"><option value="keluar">Pengeluaran</option><option value="masuk">Pemasukan</option></select><select id="cat">${opsi()}</select><input id="jumlah" type="number" inputmode="numeric" placeholder="Jumlah"><input id="ket" placeholder="Keterangan"><button class="utama lebar" data-a="addk">Simpan</button>`)+kartu("Transaksi bulan ini",transaksi(bulanan("k"),"Belum ada transaksi."))+ekspor("keuangan");
  if(tab==="k"&&sub==="c")h=ringkasan()+kalender("k")+kartu(tglTeks,transaksi(jenis("k").filter(x=>x.date===pilih),"Tidak ada transaksi di tanggal ini."))+kartu("Semua transaksi bulan ini",transaksi(bulanan("k"),"Belum ada transaksi."));
  if(tab==="k"&&sub==="a")h=kategori().filter(anggaran).map(c=>{const a=anggaran(c),p=terpakai(c);const id=jenis("b").find(x=>x.month===per()&&x.cat===c).id;return `<div class="kartu"><div class="baris"><h3 style="flex:1;margin:0">${esc(c)}</h3>${ubah(id)}${hapus(id)}</div>${rp(p)} dari ${rp(a)} <small class="${p>a?"minus":"plus"}">${p>a?"lewat "+rp(p-a):"sisa "+rp(a-p)}</small><progress max="${a}" value="${Math.min(p,a)}"></progress></div>`}).join("")+kartu("Atur alokasi dana",`<select id="bcat">${opsi()}</select><input id="bjml" type="number" inputmode="numeric" placeholder="Alokasi (0 untuk menghapus)"><button class="utama lebar" data-a="addb">Atur alokasi${bintang("alokasi")}</button>`)+kartu("Kategori",jenis("c").map(x=>`<div class="baris"><span>${esc(x.name)}</span>${hapus(x.id)}</div>`).join("")+`<input id="kbaru" placeholder="Kategori baru"><button class="lebar" data-a="addc">Tambah kategori${bintang("kategori")}</button>`);
+ if(tab==="k"&&sub==="u"){const l=jenis("u").sort((a,b)=>b.date.localeCompare(a.date)),sisa=k=>l.filter(x=>x.kind===k).reduce((s,x)=>s+x.amount-x.paid,0);
+  h=kartu("Ringkasan",`<div class="minus">Sisa utang saya ${rp(sisa("utang"))}</div><div class="plus">Sisa piutang ${rp(sisa("piutang"))}</div><small class="abu">Tidak mengubah saldo total.</small>`)
+  +l.map(x=>kartu((x.kind==="utang"?"Utang ke ":"Piutang dari ")+esc(x.name),`${rp(x.paid)} dibayar dari ${rp(x.amount)}<progress max="${x.amount}" value="${x.paid}"></progress><p class="abu">${x.paid>=x.amount?"Lunas":"Sisa "+rp(x.amount-x.paid)}<br>Tanggal ${x.date}${x.due?", jatuh tempo "+esc(x.due):""}<br>${esc(x.title)}</p>${x.paid<x.amount?`<input id="y${x.id}" type="number" inputmode="numeric" placeholder="Jumlah pembayaran">`:""}<div class="baris">${x.paid<x.amount?`<button class="utama" data-a="bayar" data-id="${x.id}">Catat pembayaran</button>`:""}<span></span>${ubah(x.id)}${hapus(x.id)}</div>`)).join("")
+  +kartu("Catat utang atau piutang"+bintang("utang"),`<select id="uk"><option value="utang">Utang (saya meminjam)</option><option value="piutang">Piutang (orang meminjam)</option></select><input id="un" placeholder="Nama orang"><input id="ua" type="number" inputmode="numeric" placeholder="Jumlah"><label>Tanggal<input id="ud" type="date" value="${iso(new Date())}"></label><label>Jatuh tempo (opsional)<input id="uj" type="date"></label><input id="uc" placeholder="Keterangan"><button class="utama lebar" data-a="addu">Simpan</button>`)}
  if(tab==="k"&&sub==="t")h=jenis("t").map(x=>kartu(esc(x.name),`${rp(x.saved)} dari ${rp(x.target)} (${Math.floor(x.saved/x.target*100)}%)<progress max="${x.target}" value="${Math.min(x.saved,x.target)}"></progress><p class="abu">${x.saved>=x.target?"Target tercapai":"Kurang "+rp(x.target-x.saved)}${x.deadline?", tenggat "+esc(x.deadline):""}</p><input id="s${x.id}" type="number" inputmode="numeric" placeholder="Setor (minus untuk tarik)"><div class="baris"><button class="utama" data-a="setor" data-id="${x.id}">Simpan setoran${bintang("tabungan")}</button><span></span>${ubah(x.id)}${hapus(x.id)}</div>`)).join("")+kartu("Tujuan tabungan baru",`<input id="tn" placeholder="Tujuan, misalnya Beli laptop"><input id="tt" type="number" inputmode="numeric" placeholder="Target"><label>Tenggat (opsional)<input id="td" type="date"></label><button class="utama lebar" data-a="addt">${tanda("tabungan")}Buat tabungan</button>`);
  const p=$("periode");$("isi").before(p);$("isi").innerHTML=h;
  const s=$("isi").querySelector(".saldo");if(s)s.after(p);
@@ -132,31 +136,34 @@ function tabel(j){
  if(j==="jadwal")return [["Jadwal",["Tanggal","Jam","Kegiatan","Selesai"],hariBulan().flatMap(d=>jadwal(d).map(x=>[d,x.time,x.title,sudah(x,d)?"Ya":"Belum"]))]];
  return [["Ringkasan",["Keterangan","Jumlah"],dataRingkas()],["Transaksi",["Tanggal","Jam","Jenis","Kategori","Keterangan","Jumlah","Diedit"],bulanan("k").sort(urut).map(x=>[x.date,x.time2||"",x.kind,x.cat||"Lainnya",x.title,x.amount,waktuEdit(x)])],
  ["Alokasi",["Kategori","Alokasi","Terpakai"],kategori().filter(anggaran).map(c=>[c,anggaran(c),terpakai(c)])],
+ ["Utang piutang",["Tanggal","Jenis","Nama","Jumlah","Dibayar","Sisa","Jatuh tempo"],jenis("u").map(x=>[x.date,x.kind,x.name,x.amount,x.paid,x.amount-x.paid,x.due])],
  ["Tabungan",["Tujuan","Target","Terkumpul"],jenis("t").map(x=>[x.name,x.target,x.saved])]];
 }
 let prem=null,admin=false,orang=[],premSemua={},lepas=[];
 const berlaku=p=>!!p&&p.aktif&&(!p.sampai||p.sampai>=iso(new Date()));
-const FITUR={hapus:"Menghapus data",tabungan:"Tabungan (buat dan setor)",alokasi:"Alokasi dana",kategori:"Kategori sendiri",berulang:"Kegiatan berulang",edit:"Edit transaksi",ekspor:"Ekspor PDF/Excel*",matauang:"Mata uang selain Rupiah*",notif:"Notifikasi*"};
+const FITUR={utang:"Utang piutang",hapus:"Menghapus data",tabungan:"Tabungan (buat dan setor)",alokasi:"Alokasi dana",kategori:"Kategori sendiri",berulang:"Kegiatan berulang",edit:"Edit transaksi",ekspor:"Ekspor PDF/Excel*",matauang:"Mata uang selain Rupiah*",notif:"Notifikasi*"};
 let kunci={};
 const boleh=f=>!kunci[f]||admin||berlaku(prem);
 const wajib=f=>{if(boleh(f))return false;alert(FITUR[f].replace("*","")+" khusus akun Premium.");tampilPaket();return true};
 const bintang=f=>kunci[f]?' <span class="bintang">★</span>':"";
 let cfg={paket:[],wa:[]};
+const satuan=p=>p.satuan||"bulan",jumlahP=p=>p.jumlah||p.bulan;
+const lama=p=>satuan(p)==="selamanya"?"selamanya":jumlahP(p)+" "+satuan(p);
 const harga=n=>"Rp"+Number(n).toLocaleString("id-ID");
 const tombolTutup='<button class="lebar" data-a="batal">Tutup</button>';
 function tampilPaket(){
  const u=auth.currentUser;
- $("dlgisi").innerHTML="<h3>Paket langganan</h3>"+(cfg.paket.map(p=>`<div class="kartu" style="border:1px solid #e3e8f4"><b>${esc(p.nama)}</b><br>${harga(p.harga)} <small class="abu">/ ${p.bulan} bulan</small>${cfg.wa.map(w=>`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${w.no}?text=${encodeURIComponent("Halo, saya mau berlangganan Ordino paket "+p.nama+" ("+harga(p.harga)+"). Email akun: "+u.email)}">WhatsApp ${esc(w.nama)}</a>`).join("")||'<p class="abu">Nomor WhatsApp belum tersedia.</p>'}</div>`).join("")||'<p class="abu">Belum ada paket.</p>')+tombolTutup;
+ $("dlgisi").innerHTML="<h3>Paket langganan</h3>"+(cfg.paket.map(p=>`<div class="kartu" style="border:1px solid #e3e8f4"><b>${esc(p.nama)}</b><br>${harga(p.harga)} <small class="abu">/ ${lama(p)}</small>${cfg.wa.map(w=>`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${w.no}?text=${encodeURIComponent("Halo, saya mau berlangganan Ordino paket "+p.nama+" ("+harga(p.harga)+"). Email akun: "+u.email)}">WhatsApp ${esc(w.nama)}</a>`).join("")||'<p class="abu">Nomor WhatsApp belum tersedia.</p>'}</div>`).join("")||'<p class="abu">Belum ada paket.</p>')+tombolTutup;
  if(!$("dlg").open)$("dlg").showModal()}
 function adminPaket(){
  const inp=(id,v,ph,t="text")=>`<input id="${id}" type="${t}" value="${esc(v)}" placeholder="${ph}" aria-label="${ph}">`;
  const aksiBaris=(j,i)=>`<div class="baris"><button data-a="simpan${j}" data-id="${i}">${i<0?"Tambah":"Simpan"}</button>${i<0?"":`<button class="minus" data-a="buang${j}" data-id="${i}">Hapus</button>`}</div>`;
- return "<h3>Paket dan harga</h3>"+[...cfg.paket,{}].map((p,j)=>{const i=j<cfg.paket.length?j:-1;return inp("pn"+i,p.nama??"","Nama paket")+inp("pb"+i,p.bulan??"","Durasi (bulan)","number")+inp("ph"+i,p.harga??"","Harga (Rp)","number")+aksiBaris("Paket",i)}).join("<hr>")
+ return "<h3>Paket dan harga</h3>"+[...cfg.paket,{}].map((p,j)=>{const i=j<cfg.paket.length?j:-1;return inp("pn"+i,p.nama??"","Nama paket")+inp("pb"+i,jumlahP(p)??"","Lama (kosongkan jika selamanya)","number")+`<select id="ps${i}" aria-label="Satuan durasi">${["hari","bulan","tahun","selamanya"].map(s=>`<option ${s===satuan(p)?"selected":""}>${s}</option>`).join("")}</select>`+inp("ph"+i,p.harga??"","Harga (Rp)","number")+aksiBaris("Paket",i)}).join("<hr>")
  +"<h3>Nomor WhatsApp</h3>"+[...cfg.wa,{}].map((w,j)=>{const i=j<cfg.wa.length?j:-1;return inp("wn"+i,w.nama??"","Nama admin")+inp("wo"+i,w.no??"","Nomor, contoh 08123456789","tel")+aksiBaris("Wa",i)}).join("<hr>")}
 async function simpanCfg(k,list){const t=$("dlg").scrollTop;await db.collection("config").doc("paket").set({...cfg,[k]:list});cfg={...cfg,[k]:list};panelAdmin();$("dlg").scrollTop=t}
 function tambahBulan(dari,n,hari){const d=new Date(dari.getFullYear(),dari.getMonth()+n,1);d.setDate(Math.min(hari,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
 const tanda=f=>kunci[f]?"★ ":"";
-function panelAdmin(){$("dlgisi").innerHTML="<h3>Fitur premium</h3>"+Object.entries(FITUR).map(([k,v])=>`<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" style="width:auto" data-f="${k}" ${kunci[k]?"checked":""}>${v}</label>`).join("")+'<small class="abu">*Hanya dikunci di aplikasi.</small><h3>Pengguna</h3>'+orang.map(o=>{const p=premSemua[o.id];return `<div style="border-bottom:1px solid #eef1f8;padding:8px 0;overflow-wrap:anywhere">${esc(o.email)}<br><small class="abu">${o.id===auth.currentUser.uid?"Admin, premium otomatis":berlaku(p)?"Premium"+(p.sampai?" sampai "+p.sampai:" selamanya"):"Gratis"}</small><div class="baris"><button data-a="beri" data-id="${o.id}|1">+1 bulan</button><button data-a="beri" data-id="${o.id}|12">+1 tahun</button>${[...new Set(cfg.paket.map(x=>+x.bulan))].filter(b=>b!==1&&b!==12).map(b=>`<button data-a="beri" data-id="${o.id}|${b}">+${b} bulan</button>`).join("")}<button data-a="beri" data-id="${o.id}|0">Selamanya</button><button class="minus" data-a="beri" data-id="${o.id}|x">Cabut</button></div></div>`}).join("")+adminPaket()+tombolTutup}
+function panelAdmin(){$("dlgisi").innerHTML="<h3>Fitur premium</h3>"+Object.entries(FITUR).map(([k,v])=>`<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" style="width:auto" data-f="${k}" ${kunci[k]?"checked":""}>${v}</label>`).join("")+'<small class="abu">*Hanya dikunci di aplikasi.</small><h3>Pengguna</h3>'+orang.map(o=>{const p=premSemua[o.id];return `<div style="border-bottom:1px solid #eef1f8;padding:8px 0;overflow-wrap:anywhere">${esc(o.email)}<br><small class="abu">${o.id===auth.currentUser.uid?"Admin, premium otomatis":berlaku(p)?"Premium"+(p.sampai?" sampai "+p.sampai:" selamanya"):"Gratis"}</small>${o.id===auth.currentUser.uid?"":`<div class="baris" style="flex-wrap:wrap">${cfg.paket.map((k,j)=>`<button data-a="beri" data-id="${o.id}|${j}">${esc(k.nama)} (${lama(k)})</button>`).join("")||'<small class="abu">Buat paket dulu di bawah.</small>'}<button class="minus" data-a="beri" data-id="${o.id}|x">Cabut</button></div>`}</div>`}).join("")+adminPaket()+tombolTutup}
 async function muatAdmin(){const [a,b]=await Promise.all([db.collection("profil").get(),db.collection("premium").get()]);orang=a.docs.map(d=>({id:d.id,...d.data()}));premSemua=Object.fromEntries(b.docs.map(d=>[d.id,d.data()]));panelAdmin()}
 const isi=i=>$(i).value.trim();
 const aksi={
@@ -165,11 +172,13 @@ const aksi={
  google:()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
  lupa:async()=>{await auth.sendPasswordResetEmail(isi("email"));$("pesan").textContent="Cek email untuk reset password."},
  kelola:muatAdmin,
- beri:async v=>{const [id,n]=v.split("|"),p=premSemua[id],aktifP=berlaku(p);if(n==="x"&&!confirm("Cabut premium akun ini?"))return;let sampai="",hari=null;
-  if(+n>0){if(aktifP&&!p.sampai&&!confirm("Akun ini premium selamanya. Ubah jadi berjangka?"))return;const lanjut=aktifP&&p.sampai,dari=lanjut?new Date(p.sampai+"T00:00"):new Date();hari=lanjut&&p.hari?p.hari:dari.getDate();sampai=iso(tambahBulan(dari,+n,hari))}
+ beri:async v=>{const [id,n]=v.split("|"),p=premSemua[id],aktifP=berlaku(p),k=cfg.paket[+n],email=orang.find(o=>o.id===id)?.email;
+  if(!confirm(n==="x"?"Cabut premium "+email+"?":"Beri paket "+k.nama+" ("+lama(k)+") ke "+email+"?"))return;let sampai="",hari=null;
+  if(n!=="x"&&satuan(k)!=="selamanya"){if(aktifP&&!p.sampai&&!confirm("Akun ini premium selamanya. Ubah jadi berjangka?"))return;const lanjut=aktifP&&p.sampai,dari=lanjut?new Date(p.sampai+"T00:00"):new Date(),j=+jumlahP(k);
+   if(satuan(k)==="hari"){dari.setDate(dari.getDate()+j);sampai=iso(dari)}else{hari=lanjut&&p.hari?p.hari:dari.getDate();sampai=iso(tambahBulan(dari,satuan(k)==="tahun"?j*12:j,hari))}}
   await db.collection("premium").doc(id).set({aktif:n!=="x",sampai,hari,akhir:sampai?new Date(sampai+"T23:59:59"):null});await muatAdmin()},
  paket:tampilPaket,
- simpanPaket:i=>{const nama=isi("pn"+i),bulan=Math.floor(+isi("pb"+i)),hg=+isi("ph"+i);if(!nama||!(bulan>0)||!(hg>=0)||isi("ph"+i)==="")return alert("Isi nama, durasi, dan harga");const l=[...cfg.paket],o={nama,bulan,harga:hg};if(+i<0)l.push(o);else l[+i]=o;return simpanCfg("paket",l)},
+ simpanPaket:i=>{const nama=isi("pn"+i),s=$("ps"+i).value,j=s==="selamanya"?0:Math.floor(+isi("pb"+i)),hg=+isi("ph"+i);if(!nama||(s!=="selamanya"&&!(j>0))||isi("ph"+i)===""||!(hg>=0))return alert("Isi nama, durasi, dan harga");const l=[...cfg.paket],o={nama,jumlah:j,satuan:s,harga:hg};if(+i<0)l.push(o);else l[+i]=o;return simpanCfg("paket",l)},
  buangPaket:i=>{if(confirm("Hapus paket ini?"))return simpanCfg("paket",cfg.paket.filter((_,j)=>j!==+i))},
  simpanWa:i=>{const nama=isi("wn"+i),no=isi("wo"+i).replace(/\D/g,"").replace(/^0/,"62");if(!nama||no.length<9)return alert("Isi nama dan nomor yang benar");const l=[...cfg.wa],o={nama,no};if(+i<0)l.push(o);else l[+i]=o;return simpanCfg("wa",l)},
  buangWa:i=>{if(confirm("Hapus nomor ini?"))return simpanCfg("wa",cfg.wa.filter((_,j)=>j!==+i))},
@@ -184,9 +193,10 @@ const aksi={
  batal:()=>$("dlg").close(),
  akun:()=>{const u=auth.currentUser,cara=u.providerData.map(p=>p.providerId==="google.com"?"Google":"Email dan password").join(", ");
   $("dlgisi").innerHTML=`<h3>Akun yang sedang dipakai</h3>${u.displayName?`<b>${esc(u.displayName)}</b><br>`:""}<span style="overflow-wrap:anywhere">${esc(u.email)}</span><p class="abu">Masuk dengan ${cara}</p><p>Status: <b>${admin?"Premium ★ (Admin)":berlaku(prem)?"Premium ★"+(prem.sampai?" sampai "+prem.sampai:""):"Gratis"}</b><br><small class="abu" style="overflow-wrap:anywhere">ID akun: ${u.uid}</small></p>${admin?'<button class="utama lebar" data-a="kelola">Kelola premium</button>':'<button class="utama lebar" data-a="paket">Paket langganan</button>'}<div class="baris"><button data-a="batal">Tutup</button><button data-a="keluar" class="minus">Keluar dari akun</button></div>`;$("dlg").showModal()},
- edit:i=>{const x=data.find(d=>d.id===i);if(x.type!=="t"&&wajib(x.type==="b"?"alokasi":"edit"))return;const inp=(id,label,v,t="text")=>`<label>${label}<input id="${id}" type="${t}" value="${esc(v)}"></label>`;let f;
+ edit:i=>{const x=data.find(d=>d.id===i);if(x.type!=="t"&&wajib(x.type==="b"?"alokasi":x.type==="u"?"utang":"edit"))return;const inp=(id,label,v,t="text")=>`<label>${label}<input id="${id}" type="${t}" value="${esc(v)}"></label>`;let f;
   if(x.type==="k")f=`<h3>Edit transaksi</h3><p class="abu">Tanggal tetap ${x.date} ${esc(x.time2||"")}</p><select id="e_kind"><option value="keluar">Pengeluaran</option><option value="masuk" ${x.kind==="masuk"?"selected":""}>Pemasukan</option></select><select id="e_cat">${[...new Set([x.cat||"Lainnya",...kategori()])].map(c=>"<option>"+esc(c)+"</option>").join("")}</select>`+inp("e_amt","Jumlah",x.amount,"number")+inp("e_ket","Keterangan",x.title);
   else if(x.type==="b")f=`<h3>Edit alokasi ${esc(x.cat)}</h3>`+inp("e_amt","Alokasi",x.amount,"number");
+  else if(x.type==="u")f=`<h3>Edit ${x.kind}</h3>`+inp("e_nama","Nama",x.name)+inp("e_amt","Jumlah",x.amount,"number")+inp("e_tgl","Jatuh tempo",x.due||"","date")+inp("e_ket","Keterangan",x.title);
   else f=`<h3>Edit tabungan</h3>`+inp("e_nama","Tujuan",x.name)+inp("e_amt","Target",x.target,"number")+inp("e_tgl","Tenggat (opsional)",x.deadline||"","date");
   $("dlgisi").innerHTML=f+`<div class="baris"><button data-a="batal">Batal</button><button class="utama" data-a="simpan" data-id="${i}">Simpan perubahan</button></div>`;$("dlg").showModal()},
  simpan:i=>{const x=data.find(d=>d.id===i),n=+isi("e_amt");if(!(n>0))return alert("Isi jumlah lebih dari 0");let u;
@@ -194,6 +204,7 @@ const aksi={
    if(kind==="keluar"&&a&&p>a&&!confirm("Peringatan: dana "+c+" melebihi alokasi sebesar "+rp(p-a)+". Tetap simpan?"))return;
    u={kind,cat:c,amount:n,title:isi("e_ket"),editedAt:Date.now()}}
   else if(x.type==="b")u={amount:n};
+  else if(x.type==="u"){if(!isi("e_nama")||n<x.paid)return alert("Nama kosong atau jumlah di bawah yang sudah dibayar");u={name:isi("e_nama"),amount:n,due:isi("e_tgl"),title:isi("e_ket")}}
   else{if(!isi("e_nama"))return alert("Isi tujuan");u={name:isi("e_nama"),target:n,deadline:isi("e_tgl")}}
   ref.doc(i).update(u).catch(gagal);$("dlg").close()},
  geser:n=>{const [y,m]=per().split("-").map(Number);pilih=iso(new Date(y,m-1+ +n,1));gambar()},
@@ -201,6 +212,8 @@ const aksi={
  notifmati:()=>{notifMati(true);gambar()},
  addb:()=>{if(wajib("alokasi"))return;const n=+isi("bjml"),c=$("bcat").value;if(isi("bjml")===""||n<0)return alert("Isi alokasi");ref.doc("b_"+per()+"_"+encodeURIComponent(c)).set({type:"b",month:per(),cat:c,amount:n})},
  addc:()=>{if(wajib("kategori"))return;const n=isi("kbaru");if(!n||kategori().some(c=>c.toLowerCase()===n.toLowerCase()))return alert("Nama kosong atau sudah ada");ref.add({type:"c",name:n})},
+ addu:()=>{if(wajib("utang"))return;const n=+isi("ua");if(!isi("un")||!(n>0)||!isi("ud"))return alert("Isi nama, jumlah, dan tanggal");ref.add({type:"u",kind:isi("uk"),name:isi("un"),amount:n,paid:0,date:isi("ud"),due:isi("uj"),title:isi("uc")}).catch(gagal)},
+ bayar:i=>{const x=data.find(d=>d.id===i),n=+isi("y"+i);if(!(n>0)||x.paid+n>x.amount)return alert("Jumlah tidak valid atau melebihi sisa");return ref.doc(i).update({paid:x.paid+n})},
  addt:()=>{if(wajib("tabungan"))return;const t=+isi("tt");if(!isi("tn")||!(t>0))return alert("Isi tujuan dan target");ref.add({type:"t",name:isi("tn"),target:t,saved:0,deadline:isi("td")})},
  setor:i=>{const n=+isi("s"+i),x=data.find(d=>d.id===i);if(n>0&&wajib("tabungan"))return;if(!n||x.saved+n<0)return alert("Jumlah tidak valid");if(n>saldoTotal()&&!confirm("Saldo total tidak cukup dan akan menjadi minus. Lanjutkan?"))return;ref.doc(i).update({saved:firebase.firestore.FieldValue.increment(n)})},
  xls:j=>{if(wajib("ekspor"))return;const wb=XLSX.utils.book_new();tabel(j).forEach(([n,h,r])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h,...r.map(b=>b.map(uangFile))]),n));XLSX.writeFile(wb,"Ordino-"+j+"-"+per()+".xlsx")},
